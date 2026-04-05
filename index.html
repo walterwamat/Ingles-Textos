@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Bible Display - KJV</title>
+    <!-- Importar fuentes de Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Variables CSS para los colores dinámicos */
+        :root {
+            --card-bg: rgba(26, 60, 90, 0.85); /* Fondo del cuadro (semitransparente para efecto cristal) */
+            --text-color: #ffffff; /* Color de las letras del versículo */
+            --accent-color: #87CEEB; /* Color de referencias, barra de tiempo y decoraciones */
+        }
+
+        /* FONDO TOTALMENTE TRANSPARENTE */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent; /* Fondo general invisible */
+            font-family: 'Lora', serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        /* Nubes y Flores con color dinámico */
+        .clouds {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.2; /* Muy sutil para no estorbar el video de atrás */
+            transition: opacity 1.5s;
+        }
+        .cloud {
+            position: absolute;
+            /* La nube toma el color de fondo dinámico */
+            background: radial-gradient(circle, var(--card-bg) 0%, transparent 70%);
+            border-radius: 50%;
+            transition: background 1.5s ease;
+        }
+        .cloud-1 { width: 600px; height: 400px; top: -100px; left: -100px; }
+        .cloud-2 { width: 500px; height: 350px; bottom: -50px; right: -50px; }
+        .cloud-3 { width: 400px; height: 300px; top: 20%; right: 10%; opacity: 0.4; }
+
+        .flowers {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .flower-svg {
+            position: absolute;
+            fill: var(--accent-color); /* Toma el color de acento dinámico */
+            opacity: 0.4;
+            width: 150px;
+            height: auto;
+            transition: fill 1.5s ease;
+        }
+        .flower-tl { top: -20px; left: -20px; transform: rotate(45deg); }
+        .flower-br { bottom: -20px; right: -20px; transform: rotate(225deg); }
+
+        /* Contenedor principal del texto */
+        .verse-container {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            max-width: 950px;
+            padding: 50px 60px;
+            background: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--accent-color);
+            transition: opacity 1.5s ease-in-out, background 1.5s ease-in-out, border-color 1.5s ease-in-out;
+            opacity: 1;
+        }
+
+        .fade-out {
+            opacity: 0;
+        }
+
+        /* Estilos tipográficos */
+        .verse-text {
+            font-size: 2.8rem;
+            line-height: 1.4;
+            margin-bottom: 30px;
+            font-weight: 500;
+            color: var(--text-color);
+            transition: color 1.5s ease-in-out;
+        }
+        
+        .verse-text::before { content: "«"; color: var(--accent-color); margin-right: 8px; transition: color 1.5s; }
+        .verse-text::after { content: "»"; color: var(--accent-color); margin-left: 8px; transition: color 1.5s; }
+
+        .verse-ref {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--accent-color);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: color 1.5s ease-in-out;
+        }
+
+        /* Barra de progreso */
+        .progress-bar-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 6px;
+            background: rgba(0, 0, 0, 0.15);
+            z-index: 20;
+        }
+        .progress-bar {
+            height: 100%;
+            background: var(--accent-color);
+            width: 0%;
+            transition: width 1s linear, background 1.5s ease-in-out;
+        }
+
+        /* Responsividad para móviles */
+        @media (max-width: 768px) {
+            .verse-text { font-size: 1.8rem; }
+            .verse-container { padding: 30px; margin: 20px; }
+            .verse-ref { font-size: 1.1rem; }
+            .flower-svg { width: 100px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="clouds">
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        <div class="cloud cloud-3"></div>
+    </div>
+
+    <div class="flowers">
+        <svg class="flower-svg flower-tl" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <path d="M50 0 C60 30 70 40 100 50 C70 60 60 70 50 100 C40 70 30 60 0 50 C30 40 40 30 50 0 Z"/>
+            <circle cx="50" cy="50" r="10" />
+        </svg>
+        <svg class="flower-svg flower-br" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <path d="M50 0 C60 30 70 40 100 50 C70 60 60 70 50 100 C40 70 30 60 0 50 C30 40 40 30 50 0 Z"/>
+            <circle cx="50" cy="50" r="10" />
+        </svg>
+    </div>
+
+    <div class="verse-container" id="verse-container">
+        <div class="verse-text" id="verse-text">Loading the Word...</div>
+        <div class="verse-ref" id="verse-ref">-</div>
+    </div>
+
+    <div class="progress-bar-container">
+        <div class="progress-bar" id="progress-bar"></div>
+    </div>
+
+    <script>
+        // TEMAS DE COLORES DINÁMICOS
+        const colorThemes = [
+            { bg: "rgba(26, 60, 90, 0.88)", text: "#ffffff", accent: "#87CEEB" },   // Azul Marino / Celeste
+            { bg: "rgba(90, 30, 45, 0.88)", text: "#ffffff", accent: "#F5CBA7" },   // Vino Tinto / Durazno
+            { bg: "rgba(30, 75, 60, 0.88)", text: "#ffffff", accent: "#A9DFBF" },   // Verde Bosque / Menta
+            { bg: "rgba(255, 255, 255, 0.88)", text: "#000000", accent: "#1A5276" },// Blanco Perla / Azul Oscuro
+            { bg: "rgba(60, 40, 90, 0.88)", text: "#ffffff", accent: "#D7BDE2" },   // Púrpura Real / Lila
+            { bg: "rgba(20, 80, 90, 0.88)", text: "#ffffff", accent: "#A3E4D7" },   // Verde Azulado / Cyan
+            { bg: "rgba(10, 10, 10, 0.85)", text: "#FDFEFE", accent: "#F1C40F" },   // Negro Cristalino / Dorado
+            { bg: "rgba(120, 65, 20, 0.88)", text: "#ffffff", accent: "#F9E79F" },  // Bronce / Amarillo Claro
+            { bg: "rgba(240, 240, 240, 0.88)", text: "#2C3E50", accent: "#E74C3C" },// Gris Claro / Rojo Coral
+        ];
+
+        // 234 VERSES IN TOTAL (King James Version - KJV)
+        const verses = [
+            // --- LOVE (25 Verses) ---
+            { ref: "1 Corinthians 13:4-5", text: "Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up, Doth not behave itself unseemly, seeketh not her own, is not easily provoked, thinketh no evil." },
+            { ref: "1 John 4:8", text: "He that loveth not knoweth not God; for God is love." },
+            { ref: "1 John 4:16", text: "And we have known and believed the love that God hath to us. God is love; and he that dwelleth in love dwelleth in God, and God in him." },
+            { ref: "1 John 4:19", text: "We love him, because he first loved us." },
+            { ref: "Jeremiah 31:3", text: "The LORD hath appeared of old unto me, saying, Yea, I have loved thee with an everlasting love: therefore with lovingkindness have I drawn thee." },
+            { ref: "Colossians 3:14", text: "And above all these things put on charity, which is the bond of perfectness." },
+            { ref: "John 13:34", text: "A new commandment I give unto you, That ye love one another; as I have loved you, that ye also love one another." },
+            { ref: "Romans 13:10", text: "Love worketh no ill to his neighbour: therefore love is the fulfilling of the law." },
+            { ref: "John 3:16", text: "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life." },
+            { ref: "Romans 5:8", text: "But God commendeth his love toward us, in that, while we were yet sinners, Christ died for us." },
+            { ref: "John 15:13", text: "Greater love hath no man than this, that a man lay down his life for his friends." },
+            { ref: "1 Peter 4:8", text: "And above all things have fervent charity among yourselves: for charity shall cover the multitude of sins." },
+            { ref: "Romans 8:38-39", text: "For I am persuaded, that neither death, nor life... shall be able to separate us from the love of God, which is in Christ Jesus our Lord." },
+            { ref: "Ephesians 2:4-5", text: "But God, who is rich in mercy, for his great love wherewith he loved us, Even when we were dead in sins, hath quickened us together with Christ." },
+            { ref: "Zephaniah 3:17", text: "The LORD thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy; he will rest in his love, he will joy over thee with singing." },
+            { ref: "John 14:21", text: "He that hath my commandments, and keepeth them, he it is that loveth me: and he that loveth me shall be loved of my Father, and I will love him, and will manifest myself to him." },
+            { ref: "Romans 8:35", text: "Who shall separate us from the love of Christ? shall tribulation, or distress, or persecution, or famine, or nakedness, or peril, or sword?" },
+            { ref: "Galatians 2:20", text: "I am crucified with Christ: nevertheless I live; yet not I, but Christ liveth in me... who loved me, and gave himself for me." },
+            { ref: "Ephesians 3:17-19", text: "That Christ may dwell in your hearts by faith; that ye, being rooted and grounded in love... may be able to comprehend... and to know the love of Christ, which passeth knowledge." },
+            { ref: "1 John 3:1", text: "Behold, what manner of love the Father hath bestowed upon us, that we should be called the sons of God." },
+            { ref: "1 John 4:10", text: "Herein is love, not that we loved God, but that he loved us, and sent his Son to be the propitiation for our sins." },
+            { ref: "1 John 4:11", text: "Beloved, if God so loved us, we ought also to love one another." },
+            { ref: "1 John 4:12", text: "No man hath seen God at any time. If we love one another, God dwelleth in us, and his love is perfected in us." },
+            { ref: "Proverbs 10:12", text: "Hatred stirreth up strifes: but love covereth all sins." },
+            { ref: "Song of Solomon 8:7", text: "Many waters cannot quench love, neither can the floods drown it." },
+            
+            // --- FAITH (26 Verses) ---
+            { ref: "Hebrews 11:1", text: "Now faith is the substance of things hoped for, the evidence of things not seen." },
+            { ref: "Hebrews 11:6", text: "But without faith it is impossible to please him: for he that cometh to God must believe that he is, and that he is a rewarder of them that diligently seek him." },
+            { ref: "Romans 10:17", text: "So then faith cometh by hearing, and hearing by the word of God." },
+            { ref: "Ephesians 2:8-9", text: "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God: Not of works, lest any man should boast." },
+            { ref: "1 John 5:4", text: "For whatsoever is born of God overcometh the world: and this is the victory that overcometh the world, even our faith." },
+            { ref: "James 2:17", text: "Even so faith, if it hath not works, is dead, being alone." },
+            { ref: "2 Corinthians 5:7", text: "For we walk by faith, not by sight." },
+            { ref: "Romans 1:17", text: "For therein is the righteousness of God revealed from faith to faith: as it is written, The just shall live by faith." },
+            { ref: "Habakkuk 2:4", text: "Behold, his soul which is lifted up is not upright in him: but the just shall live by his faith." },
+            { ref: "Matthew 17:20", text: "If ye have faith as a grain of mustard seed, ye shall say unto this mountain, Remove hence to yonder place; and it shall remove; and nothing shall be impossible unto you." },
+            { ref: "Mark 11:22", text: "And Jesus answering saith unto them, Have faith in God." },
+            { ref: "Romans 5:1", text: "Therefore being justified by faith, we have peace with God through our Lord Jesus Christ." },
+            { ref: "Galatians 2:16", text: "Knowing that a man is not justified by the works of the law, but by the faith of Jesus Christ." },
+            { ref: "James 1:6", text: "But let him ask in faith, nothing wavering. For he that wavereth is like a wave of the sea driven with the wind and tossed." },
+            { ref: "1 Peter 1:5", text: "Who are kept by the power of God through faith unto salvation ready to be revealed in the last time." },
+            { ref: "1 Timothy 6:12", text: "Fight the good fight of faith, lay hold on eternal life, whereunto thou art also called." },
+            { ref: "Hebrews 11:3", text: "Through faith we understand that the worlds were framed by the word of God, so that things which are seen were not made of things which do appear." },
+            { ref: "Romans 4:20-21", text: "He staggered not at the promise of God through unbelief; but was strong in faith, giving glory to God." },
+            { ref: "Galatians 3:11", text: "But that no man is justified by the law in the sight of God, it is evident: for, The just shall live by faith." },
+            { ref: "Galatians 3:26", text: "For ye are all the children of God by faith in Christ Jesus." },
+            { ref: "Ephesians 3:12", text: "In whom we have boldness and access with confidence by the faith of him." },
+            { ref: "Ephesians 6:16", text: "Above all, taking the shield of faith, wherewith ye shall be able to quench all the fiery darts of the wicked." },
+            { ref: "Philippians 3:9", text: "And be found in him, not having mine own righteousness, which is of the law, but that which is through the faith of Christ, the righteousness which is of God by faith." },
+            { ref: "Colossians 1:23", text: "If ye continue in the faith grounded and settled, and be not moved away from the hope of the gospel." },
+            { ref: "Hebrews 10:38", text: "Now the just shall live by faith: but if any man draw back, my soul shall have no pleasure in him." },
+            { ref: "1 Peter 1:8-9", text: "Whom having not seen, ye love... believing, ye rejoice with joy unspeakable and full of glory: Receiving the end of your faith, even the salvation of your souls." },
+
+            // --- TRUST (26 Verses) ---
+            { ref: "Proverbs 3:5-6", text: "Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths." },
+            { ref: "Isaiah 26:3", text: "Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee." },
+            { ref: "Psalm 56:3", text: "What time I am afraid, I will trust in thee." },
+            { ref: "Psalm 91:2", text: "I will say of the LORD, He is my refuge and my fortress: my God; in him will I trust." },
+            { ref: "Jeremiah 17:7", text: "Blessed is the man that trusteth in the LORD, and whose hope the LORD is." },
+            { ref: "Psalm 37:5", text: "Commit thy way unto the LORD; trust also in him; and he shall bring it to pass." },
+            { ref: "Psalm 62:8", text: "Trust in him at all times; ye people, pour out your heart before him: God is a refuge for us. Selah." },
+            { ref: "Isaiah 12:2", text: "Behold, God is my salvation; I will trust, and not be afraid: for the LORD JEHOVAH is my strength and my song; he also is become my salvation." },
+            { ref: "Psalm 118:8", text: "It is better to trust in the LORD than to put confidence in man." },
+            { ref: "Jeremiah 17:8", text: "For he shall be as a tree planted by the waters, and that spreadeth out her roots by the river, and shall not see when heat cometh, but her leaf shall be green." },
+            { ref: "Psalm 125:1", text: "They that trust in the LORD shall be as mount Zion, which cannot be removed, but abideth for ever." },
+            { ref: "Nahum 1:7", text: "The LORD is good, a strong hold in the day of trouble; and he knoweth them that trust in him." },
+            { ref: "Romans 8:28", text: "And we know that all things work together for good to them that love God, to them who are the called according to his purpose." },
+            { ref: "Psalm 28:7", text: "The LORD is my strength and my shield; my heart trusted in him, and I am helped: therefore my heart greatly rejoiceth; and with my song will I praise him." },
+            { ref: "Psalm 9:10", text: "And they that know thy name will put their trust in thee: for thou, LORD, hast not forsaken them that seek thee." },
+            { ref: "Isaiah 41:10", text: "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee." },
+            { ref: "Psalm 20:7", text: "Some trust in chariots, and some in horses: but we will remember the name of the LORD our God." },
+            { ref: "Psalm 31:14", text: "But I trusted in thee, O LORD: I said, Thou art my God." },
+            { ref: "Psalm 34:8", text: "O taste and see that the LORD is good: blessed is the man that trusteth in him." },
+            { ref: "Psalm 40:4", text: "Blessed is that man that maketh the LORD his trust, and respecteth not the proud, nor such as turn aside to lies." },
+            { ref: "Psalm 46:1-2", text: "God is our refuge and strength, a very present help in trouble. Therefore will not we fear, though the earth be removed." },
+            { ref: "Psalm 62:5", text: "My soul, wait thou only upon God; for my expectation is from him." },
+            { ref: "Psalm 84:12", text: "O LORD of hosts, blessed is the man that trusteth in thee." },
+            { ref: "Psalm 143:8", text: "Cause me to hear thy lovingkindness in the morning; for in thee do I trust: cause me to know the way wherein I should walk." },
+            { ref: "Proverbs 16:20", text: "He that handleth a matter wisely shall find good: and whoso trusteth in the LORD, happy is he." },
+            { ref: "Isaiah 50:10", text: "Who is among you that feareth the LORD... that walketh in darkness, and hath no light? let him trust in the name of the LORD, and stay upon his God." },
+
+            // --- TRIALS (24 Verses) ---
+            { ref: "James 1:2-3", text: "My brethren, count it all joy when ye fall into divers temptations; Knowing this, that the trying of your faith worketh patience." },
+            { ref: "1 Peter 1:7", text: "That the trial of your faith, being much more precious than of gold that perisheth, though it be tried with fire, might be found unto praise and honour and glory." },
+            { ref: "1 Corinthians 10:13", text: "There hath no temptation taken you but such as is common to man: but God is faithful, who will not suffer you to be tempted above that ye are able." },
+            { ref: "Isaiah 43:2", text: "When thou passest through the waters, I will be with thee; and through the rivers, they shall not overflow thee: when thou walkest through the fire, thou shalt not be burned." },
+            { ref: "James 1:12", text: "Blessed is the man that endureth temptation: for when he is tried, he shall receive the crown of life, which the Lord hath promised to them that love him." },
+            { ref: "Romans 5:3-4", text: "And not only so, but we glory in tribulations also: knowing that tribulation worketh patience; And patience, experience; and experience, hope." },
+            { ref: "Job 23:10", text: "But he knoweth the way that I take: when he hath tried me, I shall come forth as gold." },
+            { ref: "Psalm 66:10", text: "For thou, O God, hast proved us: thou hast tried us, as silver is tried." },
+            { ref: "2 Peter 2:9", text: "The Lord knoweth how to deliver the godly out of temptations, and to reserve the unjust unto the day of judgment to be punished." },
+            { ref: "Psalm 34:19", text: "Many are the afflictions of the righteous: but the LORD delivereth him out of them all." },
+            { ref: "Deuteronomy 31:8", text: "And the LORD, he it is that doth go before thee; he will be with thee, he will not fail thee, neither forsake thee: fear not, neither be dismayed." },
+            { ref: "1 Peter 4:12-13", text: "Beloved, think it not strange concerning the fiery trial which is to try you... But rejoice, inasmuch as ye are partakers of Christ's sufferings." },
+            { ref: "1 Peter 5:10", text: "But the God of all grace, who hath called us unto his eternal glory by Christ Jesus, after that ye have suffered a while, make you perfect, stablish, strengthen, settle you." },
+            { ref: "2 Corinthians 4:17", text: "For our light affliction, which is but for a moment, worketh for us a far more exceeding and eternal weight of glory." },
+            { ref: "Psalm 119:71", text: "It is good for me that I have been afflicted; that I might learn thy statutes." },
+            { ref: "Romans 8:18", text: "For I reckon that the sufferings of this present time are not worthy to be compared with the glory which shall be revealed in us." },
+            { ref: "2 Corinthians 1:4", text: "Who comforteth us in all our tribulation, that we may be able to comfort them which are in any trouble, by the comfort wherewith we ourselves are comforted of God." },
+            { ref: "2 Corinthians 12:9", text: "And he said unto me, My grace is sufficient for thee: for my strength is made perfect in weakness." },
+            { ref: "Philippians 4:13", text: "I can do all things through Christ which strengtheneth me." },
+            { ref: "2 Timothy 2:12", text: "If we suffer, we shall also reign with him: if we deny him, he also will deny us." },
+            { ref: "Hebrews 2:18", text: "For in that he himself hath suffered being tempted, he is able to succour them that are tempted." },
+            { ref: "Hebrews 12:11", text: "Now no chastening for the present seemeth to be joyous, but grievous: nevertheless afterward it yieldeth the peaceable fruit of righteousness." },
+            { ref: "Revelation 2:10", text: "Fear none of those things which thou shalt suffer... be thou faithful unto death, and I will give thee a crown of life." },
+            { ref: "Revelation 3:10", text: "Because thou hast kept the word of my patience, I also will keep thee from the hour of temptation, which shall come upon all the world." },
+
+            // --- PRAISE (27 Verses) ---
+            { ref: "Psalm 150:6", text: "Let every thing that hath breath praise the LORD. Praise ye the LORD." },
+            { ref: "Psalm 100:4", text: "Enter into his gates with thanksgiving, and into his courts with praise: be thankful unto him, and bless his name." },
+            { ref: "Psalm 103:1", text: "Bless the LORD, O my soul: and all that is within me, bless his holy name." },
+            { ref: "Psalm 34:1", text: "I will bless the LORD at all times: his praise shall continually be in my mouth." },
+            { ref: "Hebrews 13:15", text: "By him therefore let us offer the sacrifice of praise to God continually, that is, the fruit of our lips giving thanks to his name." },
+            { ref: "Psalm 9:1", text: "I will praise thee, O LORD, with my whole heart; I will shew forth all thy marvellous works." },
+            { ref: "Psalm 146:2", text: "While I live will I praise the LORD: I will sing praises unto my God while I have any being." },
+            { ref: "Ephesians 5:19-20", text: "Speaking to yourselves in psalms and hymns and spiritual songs, singing and making melody in your heart to the Lord." },
+            { ref: "Acts 16:25", text: "And at midnight Paul and Silas prayed, and sang praises unto God: and the prisoners heard them." },
+            { ref: "Habakkuk 3:17-18", text: "Although the fig tree shall not blossom... yet I will rejoice in the LORD, I will joy in the God of my salvation." },
+            { ref: "Psalm 42:11", text: "Why art thou cast down, O my soul? and why art thou disquieted within me? hope thou in God: for I shall yet praise him." },
+            { ref: "Psalm 22:3", text: "But thou art holy, O thou that inhabitest the praises of Israel." },
+            { ref: "Psalm 147:1", text: "Praise ye the LORD: for it is good to sing praises unto our God; for it is pleasant; and praise is comely." },
+            { ref: "Psalm 33:1", text: "Rejoice in the LORD, O ye righteous: for praise is comely for the upright." },
+            { ref: "Psalm 63:3", text: "Because thy lovingkindness is better than life, my lips shall praise thee." },
+            { ref: "Psalm 113:3", text: "From the rising of the sun unto the going down of the same the LORD'S name is to be praised." },
+            { ref: "1 Chronicles 16:23-24", text: "Sing unto the LORD, all the earth; shew forth from day to day his salvation. Declare his glory among the heathen; his marvellous works among all nations." },
+            { ref: "Psalm 8:1", text: "O LORD our Lord, how excellent is thy name in all the earth! who hast set thy glory above the heavens." },
+            { ref: "Psalm 18:3", text: "I will call upon the LORD, who is worthy to be praised: so shall I be saved from mine enemies." },
+            { ref: "Psalm 29:2", text: "Give unto the LORD the glory due unto his name; worship the LORD in the beauty of holiness." },
+            { ref: "Psalm 47:1", text: "O clap your hands, all ye people; shout unto God with the voice of triumph." },
+            { ref: "Psalm 57:9-10", text: "I will praise thee, O Lord, among the people: I will sing unto thee among the nations. For thy mercy is great unto the heavens, and thy truth unto the clouds." },
+            { ref: "Psalm 66:1-2", text: "Make a joyful noise unto God, all ye lands: Sing forth the honour of his name: make his praise glorious." },
+            { ref: "Psalm 71:14", text: "But I will hope continually, and will yet praise thee more and more." },
+            { ref: "Psalm 89:1", text: "I will sing of the mercies of the LORD for ever: with my mouth will I make known thy faithfulness to all generations." },
+            { ref: "Psalm 95:1-2", text: "O come, let us sing unto the LORD: let us make a joyful noise to the rock of our salvation. Let us come before his presence with thanksgiving." },
+            { ref: "Psalm 96:1-2", text: "O sing unto the LORD a new song: sing unto the LORD, all the earth. Sing unto the LORD, bless his name; shew forth his salvation from day to day." },
+
+            // --- PRIDE / HUMILITY (27 Verses) ---
+            { ref: "Proverbs 16:5", text: "Every one that is proud in heart is an abomination to the LORD: though hand join in hand, he shall not be unpunished." },
+            { ref: "James 4:6", text: "But he giveth more grace. Wherefore he saith, God resisteth the proud, but giveth grace unto the humble." },
+            { ref: "Proverbs 16:18", text: "Pride goeth before destruction, and an haughty spirit before a fall." },
+            { ref: "Psalm 51:17", text: "The sacrifices of God are a broken spirit: a broken and a contrite heart, O God, thou wilt not despise." },
+            { ref: "Matthew 23:12", text: "And whosoever shall exalt himself shall be abased; and he that shall humble himself shall be exalted." },
+            { ref: "Psalm 138:6", text: "Though the LORD be high, yet hath he respect unto the lowly: but the proud he knoweth afar off." },
+            { ref: "Proverbs 18:12", text: "Before destruction the heart of man is haughty, and before honour is humility." },
+            { ref: "Proverbs 29:23", text: "A man's pride shall bring him low: but honour shall uphold the humble in spirit." },
+            { ref: "Proverbs 21:4", text: "An high look, and a proud heart, and the plowing of the wicked, is sin." },
+            { ref: "Psalm 101:5", text: "...him that hath an high look and a proud heart will not I suffer." },
+            { ref: "Isaiah 57:15", text: "For thus saith the high and lofty One that inhabiteth eternity... I dwell in the high and holy place, with him also that is of a contrite and humble spirit." },
+            { ref: "Psalm 10:4", text: "The wicked, through the pride of his countenance, will not seek after God: God is not in all his thoughts." },
+            { ref: "Proverbs 11:2", text: "When pride cometh, then cometh shame: but with the lowly is wisdom." },
+            { ref: "Proverbs 8:13", text: "The fear of the LORD is to hate evil: pride, and arrogancy, and the evil way, and the froward mouth, do I hate." },
+            { ref: "Galatians 6:3", text: "For if a man think himself to be something, when he is nothing, he deceiveth himself." },
+            { ref: "Romans 12:16", text: "Be of the same mind one toward another. Mind not high things, but condescend to men of low estate. Be not wise in your own conceits." },
+            { ref: "1 Peter 5:6", text: "Humble yourselves therefore under the mighty hand of God, that he may exalt you in due time." },
+            { ref: "Micah 6:8", text: "He hath shewed thee, O man, what is good; and what doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?" },
+            { ref: "Philippians 2:3", text: "Let nothing be done through strife or vainglory; but in lowliness of mind let each esteem other better than themselves." },
+            { ref: "Colossians 3:12", text: "Put on therefore, as the elect of God, holy and beloved, bowels of mercies, kindness, humbleness of mind, meekness, longsuffering." },
+            { ref: "Titus 3:2", text: "To speak evil of no man, to be no brawlers, but gentle, shewing all meekness unto all men." },
+            { ref: "Psalm 25:9", text: "The meek will he guide in judgment: and the meek will he teach his way." },
+            { ref: "Psalm 147:6", text: "The LORD lifteth up the meek: he casteth the wicked down to the ground." },
+            { ref: "Proverbs 3:34", text: "Surely he scorneth the scorners: but he giveth grace unto the lowly." },
+            { ref: "Proverbs 15:33", text: "The fear of the LORD is the instruction of wisdom; and before honour is humility." },
+            { ref: "Proverbs 22:4", text: "By humility and the fear of the LORD are riches, and honour, and life." },
+            { ref: "Isaiah 66:2", text: "For all those things hath mine hand made... but to this man will I look, even to him that is poor and of a contrite spirit, and trembleth at my word." },
+
+            // --- SERVICE (27 Verses) ---
+            { ref: "Mark 10:45", text: "For even the Son of man came not to be ministered unto, but to minister, and to give his life a ransom for many." },
+            { ref: "Matthew 23:11", text: "But he that is greatest among you shall be your servant." },
+            { ref: "Galatians 5:13", text: "For, brethren, ye have been called unto liberty; only use not liberty for an occasion to the flesh, but by love serve one another." },
+            { ref: "Colossians 3:23-24", text: "And whatsoever ye do, do it heartily, as to the Lord, and not unto men; Knowing that of the Lord ye shall receive the reward of the inheritance: for ye serve the Lord Christ." },
+            { ref: "John 13:14-15", text: "If I then, your Lord and Master, have washed your feet; ye also ought to wash one another's feet. For I have given you an example, that ye should do as I have done to you." },
+            { ref: "Luke 22:26", text: "But ye shall not be so: but he that is greatest among you, let him be as the younger; and he that is chief, as he that doth serve." },
+            { ref: "Hebrews 6:10", text: "For God is not unrighteous to forget your work and labour of love, which ye have shewed toward his name, in that ye have ministered to the saints, and do minister." },
+            { ref: "1 John 3:18", text: "My little children, let us not love in word, neither in tongue; but in deed and in truth." },
+            { ref: "Ephesians 6:7", text: "With good will doing service, as to the Lord, and not to men." },
+            { ref: "Matthew 25:40", text: "And the King shall answer and say unto them, Verily I say unto you, Inasmuch as ye have done it unto one of the least of these my brethren, ye have done it unto me." },
+            { ref: "1 Peter 4:10", text: "As every man hath received the gift, even so minister the same one to another, as good stewards of the manifold grace of God." },
+            { ref: "Romans 12:11", text: "Not slothful in business; fervent in spirit; serving the Lord." },
+            { ref: "1 Corinthians 15:58", text: "Therefore, my beloved brethren, be ye stedfast, unmoveable, always abounding in the work of the Lord, forasmuch as ye know that your labour is not in vain in the Lord." },
+            { ref: "John 12:26", text: "If any man serve me, let him follow me; and where I am, there shall also my servant be: if any man serve me, him will my Father honour." },
+            { ref: "Galatians 6:9-10", text: "And let us not be weary in well doing: for in due season we shall reap, if we faint not. As we have therefore opportunity, let us do good unto all men." },
+            { ref: "Acts 20:35", text: "I have shewed you all things, how that so labouring ye ought to support the weak, and to remember the words of the Lord Jesus, how he said, It is more blessed to give than to receive." },
+            { ref: "Deuteronomy 10:12", text: "And now, Israel, what doth the LORD thy God require of thee, but to fear the LORD thy God, to walk in all his ways, and to love him, and to serve the LORD thy God with all thy heart and with all thy soul." },
+            { ref: "1 Samuel 12:24", text: "Only fear the LORD, and serve him in truth with all your heart: for consider how great things he hath done for you." },
+            { ref: "Psalm 100:2", text: "Serve the LORD with gladness: come before his presence with singing." },
+            { ref: "Matthew 4:10", text: "Then saith Jesus unto him, Get thee hence, Satan: for it is written, Thou shalt worship the Lord thy God, and him only shalt thou serve." },
+            { ref: "Matthew 6:24", text: "No man can serve two masters: for either he will hate the one, and love the other; or else he will hold to the one, and despise the other. Ye cannot serve God and mammon." },
+            { ref: "Romans 7:6", text: "But now we are delivered from the law, that being dead wherein we were held; that we should serve in newness of spirit, and not in the oldness of the letter." },
+            { ref: "Romans 12:1", text: "I beseech you therefore, brethren, by the mercies of God, that ye present your bodies a living sacrifice, holy, acceptable unto God, which is your reasonable service." },
+            { ref: "Galatians 5:14", text: "For all the law is fulfilled in one word, even in this; Thou shalt love thy neighbour as thyself." },
+            { ref: "Ephesians 2:10", text: "For we are his workmanship, created in Christ Jesus unto good works, which God hath before ordained that we should walk in them." },
+            { ref: "1 Thessalonians 1:9", text: "For they themselves shew of us what manner of entering in we had unto you, and how ye turned to God from idols to serve the living and true God." },
+            { ref: "Hebrews 9:14", text: "How much more shall the blood of Christ, who through the eternal Spirit offered himself without spot to God, purge your conscience from dead works to serve the living God?" },
+
+            // --- PEACE (26 Verses) ---
+            { ref: "John 14:27", text: "Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you. Let not your heart be troubled, neither let it be afraid." },
+            { ref: "Philippians 4:7", text: "And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus." },
+            { ref: "John 16:33", text: "These things I have spoken unto you, that in me ye might have peace. In the world ye shall have tribulation: but be of good cheer; I have overcome the world." },
+            { ref: "Psalm 4:8", text: "I will both lay me down in peace, and sleep: for thou, LORD, only makest me dwell in safety." },
+            { ref: "Ephesians 2:14", text: "For he is our peace, who hath made both one, and hath broken down the middle wall of partition between us." },
+            { ref: "Romans 15:13", text: "Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope, through the power of the Holy Ghost." },
+            { ref: "Colossians 3:15", text: "And let the peace of God rule in your hearts, to the which also ye are called in one body; and be ye thankful." },
+            { ref: "Psalm 29:11", text: "The LORD will give strength unto his people; the LORD will bless his people with peace." },
+            { ref: "Numbers 6:24-26", text: "The LORD bless thee, and keep thee: The LORD make his face shine upon thee... The LORD lift up his countenance upon thee, and give thee peace." },
+            { ref: "Psalm 119:165", text: "Great peace have they which love thy law: and nothing shall offend them." },
+            { ref: "Isaiah 48:18", text: "O that thou hadst hearkened to my commandments! then had thy peace been as a river, and thy righteousness as the waves of the sea." },
+            { ref: "Galatians 5:22", text: "But the fruit of the Spirit is love, joy, peace, longsuffering, gentleness, goodness, faith." },
+            { ref: "2 Thessalonians 3:16", text: "Now the Lord of peace himself give you peace always by all means. The Lord be with you all." },
+            { ref: "Isaiah 26:12", text: "LORD, thou wilt ordain peace for us: for thou also hast wrought all our works in us." },
+            { ref: "Psalm 85:8", text: "I will hear what God the LORD will speak: for he will speak peace unto his people, and to his saints: but let them not turn again to folly." },
+            { ref: "Romans 5:1", text: "Therefore being justified by faith, we have peace with God through our Lord Jesus Christ." },
+            { ref: "Isaiah 9:6", text: "For unto us a child is born, unto us a son is given... and his name shall be called Wonderful, Counsellor, The mighty God, The everlasting Father, The Prince of Peace." },
+            { ref: "Isaiah 32:17", text: "And the work of righteousness shall be peace; and the effect of righteousness quietness and assurance for ever." },
+            { ref: "Isaiah 53:5", text: "But he was wounded for our transgressions, he was bruised for our iniquities: the chastisement of our peace was upon him; and with his stripes we are healed." },
+            { ref: "Isaiah 54:10", text: "For the mountains shall depart, and the hills be removed; but my kindness shall not depart from thee, neither shall the covenant of my peace be removed, saith the LORD." },
+            { ref: "Jeremiah 29:11", text: "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end." },
+            { ref: "Jeremiah 33:6", text: "Behold, I will bring it health and cure, and I will cure them, and will reveal unto them the abundance of peace and truth." },
+            { ref: "Haggai 2:9", text: "The glory of this latter house shall be greater than of the former, saith the LORD of hosts: and in this place will I give peace, saith the LORD of hosts." },
+            { ref: "Zechariah 9:10", text: "And I will cut off the chariot from Ephraim, and the horse from Jerusalem, and the battle bow shall be cut off: and he shall speak peace unto the heathen." },
+            { ref: "Romans 8:6", text: "For to be carnally minded is death; but to be spiritually minded is life and peace." },
+            { ref: "Romans 14:17", text: "For the kingdom of God is not meat and drink; but righteousness, and peace, and joy in the Holy Ghost." },
+
+            // --- OBEDIENCE (26 Verses) ---
+            { ref: "John 14:15", text: "If ye love me, keep my commandments." },
+            { ref: "1 John 5:3", text: "For this is the love of God, that we keep his commandments: and his commandments are not grievous." },
+            { ref: "1 Samuel 15:22", text: "And Samuel said, Hath the LORD as great delight in burnt offerings and sacrifices, as in obeying the voice of the LORD? Behold, to obey is better than sacrifice." },
+            { ref: "Joshua 1:8", text: "This book of the law shall not depart out of thy mouth; but thou shalt meditate therein day and night, that thou mayest observe to do according to all that is written therein: for then thou shalt make thy way prosperous." },
+            { ref: "James 1:22", text: "But be ye doers of the word, and not hearers only, deceiving your own selves." },
+            { ref: "Acts 5:29", text: "Then Peter and the other apostles answered and said, We ought to obey God rather than men." },
+            { ref: "John 14:21", text: "He that hath my commandments, and keepeth them, he it is that loveth me: and he that loveth me shall be loved of my Father, and I will love him, and will manifest myself to him." },
+            { ref: "Jeremiah 7:23", text: "But this thing commanded I them, saying, Obey my voice, and I will be your God, and ye shall be my people: and walk ye in all the ways that I have commanded you, that it may be well unto you." },
+            { ref: "Deuteronomy 28:1", text: "And it shall come to pass, if thou shalt hearken diligently unto the voice of the LORD thy God, to observe and to do all his commandments... that the LORD thy God will set thee on high." },
+            { ref: "James 1:25", text: "But whoso looketh into the perfect law of liberty, and continueth therein, he being not a forgetful hearer, but a doer of the work, this man shall be blessed in his deed." },
+            { ref: "Matthew 7:24", text: "Therefore whosoever heareth these sayings of mine, and doeth them, I will liken him unto a wise man, which built his house upon a rock." },
+            { ref: "Luke 11:28", text: "But he said, Yea rather, blessed are they that hear the word of God, and keep it." },
+            { ref: "Philippians 2:8", text: "And being found in fashion as a man, he humbled himself, and became obedient unto death, even the death of the cross." },
+            { ref: "Hebrews 5:8-9", text: "Though he were a Son, yet learned he obedience by the things which he suffered; And being made perfect, he became the author of eternal salvation unto all them that obey him." },
+            { ref: "1 Peter 1:14", text: "As obedient children, not fashioning yourselves according to the former lusts in your ignorance." },
+            { ref: "Romans 6:17", text: "But God be thanked, that ye were the servants of sin, but ye have obeyed from the heart that form of doctrine which was delivered you." },
+            { ref: "Exodus 19:5", text: "Now therefore, if ye will obey my voice indeed, and keep my covenant, then ye shall be a peculiar treasure unto me above all people: for all the earth is mine." },
+            { ref: "Deuteronomy 11:26-28", text: "Behold, I set before you this day a blessing and a curse; A blessing, if ye obey the commandments of the LORD your God, which I command you this day: And a curse, if ye will not obey." },
+            { ref: "Deuteronomy 13:4", text: "Ye shall walk after the LORD your God, and fear him, and keep his commandments, and obey his voice, and ye shall serve him, and cleave unto him." },
+            { ref: "1 Kings 2:3", text: "And keep the charge of the LORD thy God, to walk in his ways, to keep his statutes, and his commandments, and his judgments, and his testimonies... that thou mayest prosper in all that thou doest." },
+            { ref: "Proverbs 10:17", text: "He is in the way of life that keepeth instruction: but he that refuseth reproof erreth." },
+            { ref: "Proverbs 19:16", text: "He that keepeth the commandment keepeth his own soul; but he that despiseth his ways shall die." },
+            { ref: "Isaiah 1:19", text: "If ye be willing and obedient, ye shall eat the good of the land." },
+            { ref: "Jeremiah 11:4", text: "Which I commanded your fathers in the day that I brought them forth out of the land of Egypt, from the iron furnace, saying, Obey my voice, and do them, according to all which I command you." },
+            { ref: "Acts 4:19-20", text: "But Peter and John answered and said unto them, Whether it be right in the sight of God to hearken unto you more than unto God, judge ye. For we cannot but speak the things which we have seen and heard." },
+            { ref: "Romans 16:19", text: "For your obedience is come abroad unto all men. I am glad therefore on your behalf: but yet I would have you wise unto that which is good, and simple concerning evil." }
+        ];
+
+        // Función para mezclar aleatoriamente el arreglo
+        function shuffleArray(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        let shuffledVerses = [];
+        let currentIndex = 0;
+        let slideInterval;
+        let progressInterval;
+        let progress = 0;
+
+        const root = document.documentElement;
+        const container = document.getElementById('verse-container');
+        const textElement = document.getElementById('verse-text');
+        const refElement = document.getElementById('verse-ref');
+        const progressBar = document.getElementById('progress-bar');
+        
+        const TIME_MS = 60000; // 60 segundos por texto
+
+        function applyRandomTheme() {
+            // Seleccionar un tema de color aleatorio de nuestra lista
+            const randomTheme = colorThemes[Math.floor(Math.random() * colorThemes.length)];
+            
+            // Aplicar el tema actualizando las variables CSS globales
+            root.style.setProperty('--card-bg', randomTheme.bg);
+            root.style.setProperty('--text-color', randomTheme.text);
+            root.style.setProperty('--accent-color', randomTheme.accent);
+        }
+
+        function updateVerse() {
+            // Iniciar efecto de desvanecimiento para ocultar
+            container.classList.add('fade-out');
+
+            setTimeout(() => {
+                // Reiniciar ciclo de versículos si llegamos al final
+                if (currentIndex >= shuffledVerses.length) {
+                    shuffledVerses = shuffleArray([...verses]);
+                    currentIndex = 0;
+                }
+
+                // Obtener nuevo versículo
+                const currentVerse = shuffledVerses[currentIndex];
+                textElement.innerText = currentVerse.text;
+                refElement.innerText = currentVerse.ref;
+
+                // Cambiar el tema de color antes de volver a aparecer
+                applyRandomTheme();
+
+                // Volver a aparecer con todo actualizado
+                container.classList.remove('fade-out');
+                currentIndex++;
+            }, 1000); 
+        }
+
+        function startDisplay() {
+            shuffledVerses = shuffleArray([...verses]);
+            applyRandomTheme(); // Aplicar color al arrancar
+            updateVerse();
+            resetTimers();
+        }
+
+        function resetTimers() {
+            clearInterval(slideInterval);
+            clearInterval(progressInterval);
+            progress = 0;
+            progressBar.style.width = '0%';
+
+            progressInterval = setInterval(() => {
+                progress += (100 / (TIME_MS / 1000));
+                progressBar.style.width = `${progress}%`;
+            }, 1000);
+
+            slideInterval = setInterval(() => {
+                progress = 0;
+                progressBar.style.width = '0%';
+                updateVerse();
+            }, TIME_MS);
+        }
+
+        // Cambiar manualmente al hacer clic
+        document.body.addEventListener('click', () => {
+            updateVerse();
+            resetTimers();
+        });
+
+        window.onload = startDisplay;
+
+    </script>
+</body>
+</html>
